@@ -25,3 +25,16 @@ The GUI retains both size values and an editable model. The raw scanner stores n
 The local Release build passed the [build and test commands](../BUILD.md#local-mcp-build), model edits, folder rescans, cancellation during a live scan, a one-second partial scan, 100 consecutive calls, SDK discovery and a Codex app-server drill-down in a test configuration. A separate self-review covered request validation, bounds, cancellation, memory lifetimes and accounting. Clang analysis found no new warnings after fixes. Three existing warnings in the legacy FSItem enumerator and kind lookup were reproduced on the upstream source. No independent reviewer was used.
 
 The requested rollout is limited to installing the verified bundle in Applications and registering it in local Codex via the commands in BUILD.md. Verify the installed signature and hash, repeat the integration tests, check Codex discovery and query returned directories. Compare selected totals with stat or du. Observe error counts and budget flags per call. No remote release or changes to macOS access settings.
+
+## Installed verification, 18 December 2026
+
+Built and installed implementation `bab87d3` on macOS 26.6.2 arm64 with Xcode 27.0. The installed binary matched the Release build byte for byte and passed strict signature verification. Codex reported the server connected, discovered both tools and returned a child total matching a fresh scan of that folder. Existing Codex settings were unchanged. All six integration tests also passed against the installed executable.
+
+| Story | Correctness | Simplicity | Performance | Agent use |
+| --- | --- | --- | --- | --- |
+| Operator opens the LLVM folder | Treemap, size ranking, type breakdown and disclosure worked for 9,528 files | Existing app launch | Under one second in the window | The same folder can be queried headlessly |
+| Agent investigates a large sparse VM image | Allocated bytes matched the filesystem block count | Overview, usage, then reuse a returned path | The first scan took 13 ms | The tool returns both sizes and paths |
+| Agent encounters protected or slow storage | An unreadable subtree and a one-second timeout were both flagged | Same usage tool | Results available at the time budget on the local test | Narrow the path when partial, never infer an empty folder |
+| Agent repeats a query | 1,500 successful scans in one process after cancellation | No index to invalidate | RSS 10.2 to 11.0 MiB on the small source tree | No scan IDs or lifecycle commands |
+
+Median peak resident memory over three fresh processes on the same Homebrew tree (270,287 entries) was 89.0 MiB upstream, 78.8 MiB for the revised GUI scanner/model, and 11.3 MiB for MCP. Both GUI runs used the Release objects in `tests/model-scan.m` without a window. MCP avoids the editable tree. All three returned 11,987,808,256 allocated bytes. The serial query took 2.40 s versus 1.57 s for the revised parallel model. Keep the simpler single traversal for now. Large trees may require narrower queries, and GUI memory still scales with visible tree contents.
